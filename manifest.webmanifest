@@ -1,0 +1,10 @@
+{
+  "id":"./", "name":"3D Physics Lab", "short_name":"Physics Lab",
+  "description":"二台の動画で三次元運動を測定し、衝突モデルの予測を検証する物理探究アプリ",
+  "lang":"ja", "start_url":"./index.html", "scope":"./", "display":"standalone",
+  "theme_color":"#132137", "background_color":"#f0f4f9",
+  "icons":[
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

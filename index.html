@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#132137">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>3D Physics Lab</title>
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside class="rail">
+  <a class="brand" href="#experiment"><span class="brand-mark" aria-hidden="true">✥</span><span>3D Physics Lab<small>物理探究</small></span></a>
+  <nav aria-label="分析タブ" id="nav">
+    <a href="#experiment"><span aria-hidden="true">▤</span>実験</a>
+    <a href="#coefficients"><span aria-hidden="true">◇</span>反発係数</a>
+    <a href="#calibration"><span aria-hidden="true">⌖</span>校正・同期</a>
+    <a href="#tracking"><span aria-hidden="true">◎</span>追跡</a>
+    <a href="#analysis"><span aria-hidden="true">◫</span>3D解析</a>
+    <a href="#theory"><span aria-hidden="true">∑</span>理論計算</a>
+    <a href="#report"><span aria-hidden="true">▥</span>レポート</a>
+  </nav>
+  <div class="rail-bottom"><span class="lamp"></span><span id="offline">準備を確認中</span><a href="./guide.html" target="_blank" rel="noopener">操作ガイド ↗</a></div>
+</aside>
+<div class="workspace">
+<header class="top"><span id="crumb">実験プロジェクト</span><div><span id="save-state"></span><button id="save" class="accent">端末に保存</button></div></header>
+<main>
+<div id="notice" role="status" hidden></div>
+<section id="experiment" class="page">
+  <div class="hero"><div><h1>実験プロジェクト</h1><p>2台の動画から球の運動を測定し、衝突モデルの予測と比較します。</p></div><a class="button subtle" href="#report">レポートを開く →</a></div>
+  <div class="columns two">
+    <article class="card"><h2>実験条件</h2><div class="fields" id="experiment-fields"></div></article>
+    <article class="card"><h2>ボール</h2><div class="ball-fields"><div><h3 class="large">大球</h3><div class="fields" id="large-fields"></div></div><div><h3 class="small">小球</h3><div class="fields" id="small-fields"></div></div></div></article>
+  </div>
+  <article class="card"><h2>撮影動画</h2><p class="muted">AirDropしたMOV / MP4原本を「ファイル」から選びます。解析は端末内で行います。</p><div class="columns two" id="video-fields"></div></article>
+  <article class="card"><h2>保存した実験</h2><div class="row"><select id="projects" aria-label="保存した実験"></select><button id="open-project">開く</button><button id="new-project">新規</button><button id="backup">JSONバックアップ</button><label class="button file-button">JSONを開く<input type="file" id="restore" accept=".json,application/json"></label></div><label class="check"><input type="checkbox" id="remember-media">動画も端末に保存</label><p class="muted">動画を取り外しても座標と測定結果は保持されます。</p></article>
+</section>
+<section id="coefficients" class="page" hidden>
+  <div class="hero"><div><h1>反発係数</h1><p>独立した事前測定と、今回の動画から得た値を記録します。</p></div></div>
+  <div class="columns two" id="coeff-fields"></div>
+  <article class="card"><h2>独立測定の計算と履歴</h2><div class="fields" id="measure-fields"></div><div class="row"><button id="measure-compute">値を計算</button><button id="measure-save">独立測定として保存</button><button id="measure-from-run">選択試行の動画測定値を入力</button></div><p id="measure-result"></p><div class="table-wrap"><table id="measure-history"></table></div><div class="row"><select id="measure-group" aria-label="事前測定グループ"></select><button id="use-measurement">平均値をモデルに使用</button></div></article>
+</section>
+<section id="calibration" class="page" hidden>
+  <div class="hero"><div><h1>校正・時刻同期</h1><p>既知の座標を登録して2台の映像を同じ空間と時刻にそろえます。</p></div></div>
+  <article class="card"><h2>画像とフレーム</h2><div id="cal-images" class="columns two"></div></article>
+  <article class="card"><h2>三次元基準点</h2><div class="fields" id="cal-fields"></div><div class="row"><button id="add-point">1点追加</button><button id="add-axis">等間隔の点を追加</button><button id="solve-cal" class="accent">校正を計算</button><button id="export-cal">校正を出力</button><label class="button file-button">校正を読み込む<input id="import-cal" type="file" accept=".json,application/json"></label></div><p class="muted">行を選び、A・Bそれぞれの画像で同じ目印をタップ。検証用に指定した点は推定に使わず、三次元位置誤差を計算します。座標はmm、画像座標はpxです。</p><div class="table-wrap"><table id="cal-table"></table></div><div id="cal-result"></div></article>
+  <article class="card"><h2>色付きカードで同期</h2><p class="muted">カードが映っているフレームで「同期カードを指定」を選び、カードの内側を対角2点で囲みます。候補から映像を確認し、必要ならコマ送りで最初にカードが消えたフレームを指定します。手動で時刻を入れる場合は撮影秒を使います。</p><div class="fields" id="sync-fields"></div><div class="row"><button id="auto-sync">カードが消えた候補を探す</button><button id="manual-sync" class="accent">入力時刻で同期</button></div><div id="sync-result"></div></article>
+</section>
+<section id="tracking" class="page" hidden>
+  <div class="hero"><div><h1>ボール追跡</h1><p>球の色を指定し、撮影済みの試行を順次解析します。</p></div></div>
+  <article class="card"><h2>カメラごとの色指定と確認</h2><div id="track-images" class="columns two"></div></article>
+  <article class="card"><h2>フレーム解析</h2><div class="fields" id="track-fields"></div><div class="row"><button id="scan">高速で区間検出</button><button id="track-all" class="accent">全範囲を解析</button><button id="track-range">選択試行を再解析</button><button id="pause" disabled>一時停止</button><button id="cancel" disabled>中止</button></div><progress id="progress" max="100" value="0"></progress><p id="progress-text" aria-live="polite"></p><div id="track-result"></div></article>
+  <article class="card"><h2>試行区間</h2><p class="muted">衝突時刻は候補を映像で確認して調整してください。二球衝突時刻を確定できない場合は空欄にします。撮影秒はカメラA基準です。</p><div id="run-buttons" class="row"><button id="detect">座標から区間を検出</button><button id="add-run">試行を追加</button><button id="split-run">中央で分割</button><button id="merge-run">次の試行と統合</button></div><div class="table-wrap"><table id="runs"></table></div></article>
+</section>
+<section id="analysis" class="page" hidden>
+  <div class="hero"><div><h1>3D解析</h1><p>試行ごとの軌跡と衝突前後の測定量を確認します。</p></div></div>
+  <div class="columns two">
+    <article class="card"><h2>軌跡</h2><div class="row"><select id="projection" aria-label="投影"><option value="3d">3D回転</option><option>XY</option><option>XZ</option><option>YZ</option></select><label>拡大 <input id="zoom" type="range" min=".5" max="3" step=".05" value="1"></label><label class="check"><input type="checkbox" id="overlay">全試行</label><label class="check"><input type="checkbox" id="theory-overlay">理論Bの鉛直軌跡</label></div><canvas id="orbit" width="700" height="390" aria-label="三次元軌跡"></canvas><div class="row"><input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="撮影時刻"><output id="time-label"></output><button id="play">スロー再生</button><button id="sync-preview">この時刻の両動画を確認</button><button id="trajectory-csv">軌跡CSV</button></div></article>
+    <article class="card"><h2>時系列グラフ</h2><div class="row"><select id="series-kind" aria-label="物理量"><option value="z">高さ Z</option><option value="x">位置 X</option><option value="y">位置 Y</option><option value="speed">速さ</option><option value="vz">鉛直速度</option><option value="az">鉛直加速度</option><option value="ke">運動エネルギー</option><option value="pe">位置エネルギー</option><option value="total">力学的エネルギー</option><option value="momentum">鉛直運動量</option></select><button id="series-png">PNG出力</button></div><canvas id="series" width="700" height="390" aria-label="時系列グラフ"></canvas></article>
+  </div>
+  <article class="card"><h2>衝突・精度検証</h2><div class="fields" id="fit-fields"></div><p class="muted">衝突の前後を別々に二次近似します。自由落下の加速度は実測位置から求めます。</p><div id="analysis-result"></div></article>
+</section>
+<section id="theory" class="page" hidden>
+  <div class="hero"><div><h1>理論計算</h1><p>落下距離または衝突直前の実測速度を起点に、順次衝突を計算します。</p></div></div>
+  <article class="card"><h2>予測結果</h2><div class="fields" id="theory-fields"></div><div id="theory-result"></div></article>
+  <article class="card formulas"><h2>モデルの適用条件</h2><p>鉛直一次元、静止から落下、床–大球の衝突が終了した後に大球–小球が衝突するモデルです。衝突中の重力の力積、ガイドの力、空気抵抗、回転の影響はモデルの対象外です。</p><dl><dt>落下速度</dt><dd>v = √(2gh)</dd><dt>小球の衝突後速度</dt><dd>[M(e₁ + e₂ + e₁e₂) − m]v / (M + m)</dd><dt>大球の衝突後速度</dt><dd>[Me₁ − m − me₂(1 + e₁)]v / (M + m)</dd><dt>小球の上昇距離</dt><dd>vₛ² / (2g)　vₛ &gt; 0 の場合</dd></dl><p>モデルAは e₁ = e₂ = 1。モデルBは登録した事前測定値または入力基準値を使います。差は実測値 − 理論値です。</p></article>
+</section>
+<section id="report" class="page" hidden>
+  <div class="hero"><div><h1>実験レポート</h1><p>完全弾性・反発係数考慮・動画測定を同じ単位で比較します。</p></div><div class="row"><button id="report-csv" class="accent">比較CSV</button><button id="report-png">グラフPNG</button></div></div>
+  <div id="report-kpis" class="kpis"></div>
+  <article class="card"><div class="row spread"><h2>理論値と実測値</h2><div class="row"><select id="report-run" aria-label="試行"></select><select id="compare-model" aria-label="差の基準"><option value="b">差の基準　モデルB</option><option value="a">差の基準　モデルA</option></select><select id="speed-basis" aria-label="理論落下速度の起点"><option value="height">落下距離を使用</option><option value="measured">実測落下速度を使用</option></select></div></div><div class="table-wrap"><table id="comparison"></table></div><div id="evaluation"></div></article>
+  <div class="columns two"><article class="card"><h2>モデル比較</h2><div class="row"><select id="report-metric" aria-label="比較項目"><option value="small">小球の鉛直飛出速度</option><option value="rise">小球の上昇距離</option><option value="large">大球の鉛直速度</option><option value="energy">衝突後の運動エネルギー</option><option value="e1">床–大球の反発係数</option><option value="e2">二球間の反発係数</option></select><select id="report-chart" aria-label="グラフ形式"><option value="bars">理論値・実測値</option><option value="delta">残差</option><option value="rate">相対誤差率</option></select></div><canvas id="report-graph" width="700" height="360" aria-label="モデル比較グラフ"></canvas></article>
+  <article class="card"><h2>試行統計</h2><div class="table-wrap"><table id="statistics"></table></div><h3>保存プロジェクトの条件別集計</h3><button id="condition-stats">ガイド別に集計</button><div class="table-wrap"><table id="conditions"></table></div></article></div>
+</section>
+</main>
+</div>
+</div>
+</body>
+</html>
