@@ -1,5 +1,5 @@
 const prefix='3d-physics-lab-'+self.registration.scope+'-';
-const cacheName=prefix+'1.0.1';
+const cacheName=prefix+'1.0.2';
 const files=['./','./index.html','./style.css','./app.js','./core.js','./media.js','./vision.js','./worker.js','./results.js','./storage.js','./charts.js','./guide.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const assets=new Set(files.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>{

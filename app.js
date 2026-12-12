@@ -959,7 +959,46 @@ function inferredE2(r){
   if(!(v>0&&finite(small)&&M>0&&m>0&&e1>=0)||!['baseline','independent'].includes(s.p.e1Source))return null;
   return ((small/v*(M+m)+m)/M-e1)/(1+e1);
 }
+const heightColumns=[
+  ['initialL','落下前・大球 (mm)'],['initialS','落下前・小球 (mm)'],['drop','大球の落下距離 (mm)'],
+  ['peakL','大球の最初の頂点 (mm)'],['peakS','小球の最初の頂点 (mm)'],
+  ['modelA','小球頂点 モデルA (mm)'],['modelB','小球頂点 モデルB (mm)'],
+  ['delta','小球頂点 実測−B (mm)'],['e1','単球 e₁ (高さ比)'],['e2Estimate','二球 e₂ (モデル逆算)']
+];
+const heightInMM=new Set(heightColumns.slice(0,8).map(x=>x[0]));
+function heightRows(){
+  return s.runs.map((run,i)=>{
+    const h=resultFor(run).heights||{},delta=finite(h.peakS)&&finite(h.modelB)?h.peakS-h.modelB:null;
+    return {run,i:i+1,h:{...h,delta}};
+  });
+}
+function heightValue(h,key){
+  if(!finite(h[key]))return null;
+  return heightInMM.has(key)?h[key]*1000:h[key];
+}
+function renderHeights(){
+  const list=heightRows(),valid=list.filter(q=>!q.run.reason?.trim()), double=s.p.mode==='double';
+  const keys=double?heightColumns.filter(([k])=>k!=='e1'):heightColumns.filter(([k])=>['initialL','drop','peakL','e1'].includes(k));
+  const stat=key=>{
+    const r=stats(valid.map(q=>heightValue(q.h,key)));
+    return r.n?f(r.mean,heightInMM.has(key)?2:4)+(heightInMM.has(key)?' mm':'')+'（'+r.n+'回）':'—';
+  };
+  $('heights-summary').replaceChildren();
+  readout('heights-summary','大球の落下距離 平均 '+stat('drop')+' · 大球の頂点 平均 '+stat('peakL')+(double?' · 小球の頂点 平均 '+stat('peakS'):' · e₁ 平均 '+stat('e1')));
+  const validHeight=valid.filter(q=>finite(q.h.initialL)&&finite(q.h.peakL)&&(!double||finite(q.h.initialS)&&finite(q.h.peakS))).length;
+  readout('heights-summary','全高さが揃った試行 '+validHeight+' / '+list.length+' 回 · 欠測や誤認識は座標、範囲、頂点を確認してください。');
+  table('heights-table',['試行',...keys.map(x=>x[1]),'品質・除外理由'],list.map(({run,i,h})=>[
+    i,...keys.map(([k])=>f(heightValue(h,k),heightInMM.has(k)?2:4)),[...(h.notes||[]),run.reason].filter(Boolean).join(' / ')||'–'
+  ]));
+}
+bind('heights-csv','click',()=>{
+  const list=heightRows();
+  if(!list.length)throw Error('解析区間を登録してください。');
+  dlCSV('高さ測定',[['run','start_s','end_s',...heightColumns.map(x=>x[1]),'quality','exclusion_reason'],
+    ...list.map(({run,i,h})=>[i,run.start,run.end,...heightColumns.map(([k])=>heightValue(h,k)),h.notes?.join(' / '),run.reason])]);
+});
 function renderReport(){
+  renderHeights();
   const basis=$('speed-basis').value,ref=$('compare-model').value,metric=$('report-metric').value;
   const activeRun=selectedRun(),r=resultFor(activeRun);
   const eligible=s.runs.filter(run=>!run.reason?.trim()).map(run=>resultFor(run));
@@ -1098,7 +1137,7 @@ function snapshot(){
   });
   const included=measurements.filter((_,i)=>!s.runs[i].reason?.trim());
   const comparisons=included.map(r=>metrics.map(([key])=>[key,compareFor(s,r,'height',key,'b')]));
-  return {version:'1.0.1',positions3D:rows,measurements,predictions:prediction(s.p),comparisons,
+  return {version:'1.0.2',positions3D:rows,measurements,predictions:prediction(s.p),comparisons,
     statistics:Object.fromEntries(metrics.map(([key])=>[key,stats(included.map(r=>r.values[key]))]))};
 }
 function all(){

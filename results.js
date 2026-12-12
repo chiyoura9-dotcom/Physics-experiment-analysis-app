@@ -1,4 +1,4 @@
-import {norm,sub,mul,finite,number,mm,kg,fit,eFloor,eHeight,ePair,stats,prediction,residual,uncertainty,synchronizedSigma} from './core.js';
+import {norm,sub,mul,finite,number,mm,kg,fit,eFloor,eHeight,ePair,stats,prediction,residual,uncertainty,synchronizedSigma,detectTrials} from './core.js';
 
 export const metrics=[
   ['fall','衝突直前の鉛直落下速度','m/s',0.001],
@@ -21,6 +21,81 @@ export function speedPoints(rows,key,t,side,window,guard,limit=null,floorRadius=
     if(Math.abs(ordered[0].t-t)>guard+maxGap) return [];
   }
   return points;
+}
+// Heights are measured from the calibrated floor. No confirmed collision time is required.
+export function measureHeights(data,run,p,dt){
+  const single=p.mode==='floor'||p.mode==='free';
+  const result={initialL:null,initialS:null,peakL:null,peakS:null,drop:null,e1:null,e2Estimate:null,modelA:null,modelB:null,notes:[]};
+  if(!data.length){result.notes.push('座標なし');return result;}
+  const inferred=detectTrials(data)[0];
+  const floor=run.floorOK?number(run.floor):finite(number(run.floor))?number(run.floor):inferred?.floor;
+  const release=finite(number(run.release))?number(run.release):inferred?.release;
+  const radius=mm(p.dL)/2, smallRadius=mm(p.dS)/2;
+  const gap=Math.max(0.045,3*(dt||.01));
+  const series=key=>data.filter(r=>r[key]?.good&&finite(r[key].xyz[2])).map(r=>({t:r.t,z:r[key].xyz[2]}));
+  function initial(points){
+    if(!finite(floor))return null;
+    const end=finite(release)?release:floor;
+    const before=points.filter(q=>q.t<end);
+    // Choose the latest stable, directly observed group before falling.
+    const count=Math.max(3,Math.ceil(.025/(dt||.01))+1);
+    for(let i=before.length-1;i>=count-1;i--){
+      const window=before.slice(i-count+1,i+1);
+      const zs=window.map(q=>q.z);
+      if(window.at(-1).t-window[0].t<Math.max(.015,1.5*(dt||.01))||
+         window.at(-1).t-window[0].t>gap*2||window.some((q,j)=>j&&q.t-window[j-1].t>gap))continue;
+      if(Math.max(...zs)-Math.min(...zs)<=.003&&end-window.at(-1).t<=.35)return stats(zs).median;
+    }
+    return null;
+  }
+  function peak(points){
+    if(!finite(floor))return null;
+    let low=null,best=null,rising=false,lower=0,previous=null;
+    for(const point of points.filter(q=>q.t>=floor)){
+      if(!previous&&point.t-floor>gap||previous&&point.t-previous.t>gap)return null;
+      if(!rising&&point.t-floor>Math.max(.12,4*(dt||.01)))return null;
+      previous=point;
+      if(!low||point.z<low.z&&!rising)low=point;
+      if(!rising){
+        if(point.z-low.z>=.003){rising=true;best=point;}
+        continue;
+      }
+      if(point.z>best.z){best=point;lower=0;}
+      else if(best.z-point.z>=.002)lower++;
+      if(lower>=2)return best.z;
+    }
+    return null;
+  }
+  const big=series('L'),small=single?[]:series('S');
+  result.initialL=initial(big);result.initialS=single?null:initial(small);
+  result.peakL=peak(big);result.peakS=single?null:peak(small);
+  if(!finite(result.initialL))result.notes.push('大球の落下前静止点が不足');
+  if(!single&&!finite(result.initialS))result.notes.push('小球の落下前静止点が不足');
+  if(!finite(result.peakL))result.notes.push('大球の最初の頂点が未確認');
+  if(!single&&!finite(result.peakS))result.notes.push('小球の最初の頂点が未確認');
+  if(finite(result.initialL)&&radius>0&&result.initialL>radius)result.drop=result.initialL-radius;
+  const tolerance=finite(result.drop)?Math.max(.012,2*Math.sqrt(2*9.80665*result.drop)*(dt||.01)):.012;
+  const nearFloor=finite(floor)&&radius>0&&big.some(q=>Math.abs(q.t-floor)<=Math.max(.06,3*(dt||.01))&&Math.abs(q.z-radius)<=tolerance);
+  if(!nearFloor)result.notes.push('床付近の大球位置を確認できません');
+  if(p.mode==='floor'&&nearFloor&&finite(result.peakL)&&result.peakL>=radius&&result.drop>0)
+    result.e1=eHeight(result.drop,result.peakL-radius);
+  if(p.mode==='double'&&result.drop>0&&radius>0&&smallRadius>0){
+    // Nominal launch center in the existing ideal sequential-collision model.
+    const launch=2*radius+smallRadius, pred=prediction({...p,h:result.drop*1000});
+    result.launch=launch;
+    result.modelA=finite(pred.a?.rise)?launch+pred.a.rise:null;
+    result.modelB=finite(pred.b?.rise)?launch+pred.b.rise:null;
+    const M=kg(p.M),m=kg(p.m),e1=number(p.e1);
+    const stacked=finite(result.initialS)&&Math.abs(result.initialS-result.initialL-radius-smallRadius)<=.008;
+    if(!stacked)result.notes.push('落下前の球間接触を高さから確認できません');
+    if(nearFloor&&stacked&&result.peakS>launch&&M>0&&m>0&&e1>=0&&['independent','baseline'].includes(p.e1Source)){
+      // g cancels in the ratio of height-derived vertical speeds.
+      const ratio=Math.sqrt((result.peakS-launch)/result.drop);
+      result.e2Estimate=((ratio*(M+m)+m)/M-e1)/(1+e1);
+    }
+    if(!finite(pred.b?.rise))result.notes.push('モデルBには事前係数が必要');
+  }
+  return result;
 }
 export function measureRun(rows,run,p,sync,dt){
   const data=rows.filter(r=>r.t>=number(run.start)&&r.t<=number(run.end));
@@ -101,7 +176,7 @@ export function measureRun(rows,run,p,sync,dt){
   const freeStart=number(p.freeStart), freeEnd=number(p.freeEnd);
   const freeData=finite(freeStart)&&finite(freeEnd)&&freeEnd>freeStart?data.filter(r=>r.t>=freeStart&&r.t<=freeEnd&&r.L?.good).map(r=>({t:r.t,xyz:r.L.xyz})):null;
   const freeFit=freeData?.length?fit(freeData,(freeStart+freeEnd)/2):null;
-  return {values,partialU,e1,e2,eH,angle,interpolated:good.filter(x=>x.interpolated).length, manual:good.filter(x=>x.manual).length,good:good.length,
+  return {values,partialU,e1,e2,eH,heights:measureHeights(data,run,p,dt),angle,interpolated:good.filter(x=>x.interpolated).length, manual:good.filter(x=>x.manual).length,good:good.length,
     repro:stats(good.map(x=>x.error)).rmse,gapRate,fitG:freeFit?-freeFit.a[2]:finite(down)?-down:null,
     timeUncertainty:syncU, displacement:start&&end?norm(sub(start.S.xyz,end.S.xyz).slice(0,2)):null,
     data,validFloor,validPost,postTime,smallAfter,bigAfter, floorBefore, enoughSeparation};

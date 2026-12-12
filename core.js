@@ -223,14 +223,17 @@ export function detectTrials(rows) {
     const dz=(b.L.xyz[2]-a.L.xyz[2])/dt;
     if(Math.abs(dz)<0.12){stillStart??=a.t;if(b.t-stillStart>=0.22) lastSlow=b.t;}
     else stillStart=null;
-    if(dropStart===null&&dz<-0.35&&a.t-lastSlow<0.26&&a.t>(found.at(-1)?.end??-Infinity)){
+    if(dropStart===null&&dz<-0.35&&a.t-lastSlow<0.26&&a.t>(found.at(-1)?.floor??-Infinity)+0.2){
       dropStart=a.t;dropZ=minZ=a.L.xyz[2];lastSlow=-Infinity;
     }
     if(dropStart!==null){
       minZ=Math.min(minZ,b.L.xyz[2]);
       const drop=dropZ-minZ;
-      if(dz>0.12&&drop>0.025&&b.t-dropStart>0.06){
-        found.push({start:Math.max(pts[0].t,dropStart-0.18),end:Math.min(pts.at(-1).t,b.t+0.85),floor:a.t,pair:null,reason:''});
+      const smallRise=a.S?.good&&b.S?.good&&(b.S.xyz[2]-a.S.xyz[2])/dt>0.3;
+      if((dz>0.12||smallRise)&&drop>0.025&&b.t-dropStart>0.06){
+        const start=Math.max(pts[0].t,dropStart-0.18);
+        if(found.length)found.at(-1).end=Math.min(found.at(-1).end,start);
+        found.push({start,end:Math.min(pts.at(-1).t,b.t+1.5),release:dropStart,floor:a.t,pair:null,reason:''});
         dropStart=null;
       } else if(b.t-dropStart>0.7) dropStart=null;
     }
